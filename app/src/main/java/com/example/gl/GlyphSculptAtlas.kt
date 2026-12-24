@@ -12,13 +12,10 @@ import com.example.R
 import java.nio.ByteBuffer
 
 /**
- * Generates ultra-lightweight single-channel GL_ALPHA word sprite atlases containing ONLY
- * the word "Amber" / "amber" in graceful calligraphic and clean typographic variations:
- * - [heroTextureId]: Softly glowing serif "Amber" voices for Layer A
- * - [microTextureId]: Crisp "amber" micro-sprites for Layer B
- *
- * Using 1-byte-per-pixel GL_ALPHA cuts VRAM & GPU texture fetch bandwidth by 4x-16x compared
- * to 512x512 RGBA textures while eliminating premultiplied-alpha fringing completely.
+ * Generates ultra-crisp, lightweight single-channel GL_ALPHA word sprite atlases containing ONLY
+ * the word "Amber" / "amber" at 1024x256 per cell (exact 4:1 aspect ratio matching the billboards):
+ * - [heroTextureId]: Softly glowing serif "Amber" voices for Layer A (512KB VRAM)
+ * - [microTextureId]: Razor-sharp high-resolution "amber" / "Amber" sprites for Layer B (512KB VRAM)
  */
 class GlyphSculptAtlas(private val context: Context) {
 
@@ -34,35 +31,25 @@ class GlyphSculptAtlas(private val context: Context) {
             ResourcesCompat.getFont(context, R.font.playfair_display)
         }.getOrNull() ?: Typeface.SERIF
 
-        val decorative = runCatching {
-            ResourcesCompat.getFont(context, R.font.cinzel_decorative)
-        }.getOrNull() ?: Typeface.SERIF
-
-        val heroScale = profile.heroAtlasHeight / 512f
         heroTextureId = buildAlphaWordAtlas(
             width = profile.heroAtlasWidth,
             height = profile.heroAtlasHeight,
             withGlow = true,
             trilinear = profile.useTrilinearMipmaps,
             variants = arrayOf(
-                WordVariant("Amber", Typeface.create(serif, Typeface.NORMAL), 78f * heroScale),
-                WordVariant("amber", Typeface.create(serif, Typeface.ITALIC), 80f * heroScale),
-                WordVariant("Amber", Typeface.create(decorative, Typeface.NORMAL), 70f * heroScale),
-                WordVariant("amber", Typeface.create(serif, Typeface.NORMAL), 78f * heroScale),
+                WordVariant("Amber", Typeface.create(serif, Typeface.NORMAL)),
+                WordVariant("amber", Typeface.create(serif, Typeface.ITALIC)),
             ),
         )
 
-        val microScale = profile.microAtlasHeight / 512f
         microTextureId = buildAlphaWordAtlas(
             width = profile.microAtlasWidth,
             height = profile.microAtlasHeight,
             withGlow = false,
             trilinear = profile.useTrilinearMipmaps,
             variants = arrayOf(
-                WordVariant("amber", Typeface.create(serif, Typeface.BOLD), 88f * microScale),
-                WordVariant("Amber", Typeface.create(serif, Typeface.BOLD_ITALIC), 86f * microScale),
-                WordVariant("amber", Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD), 84f * microScale),
-                WordVariant("Amber", Typeface.create(decorative, Typeface.BOLD), 78f * microScale),
+                WordVariant("amber", Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)),
+                WordVariant("Amber", Typeface.create(serif, Typeface.BOLD)),
             ),
         )
     }
@@ -79,7 +66,6 @@ class GlyphSculptAtlas(private val context: Context) {
     private data class WordVariant(
         val text: String,
         val typeface: Typeface,
-        val fontSize: Float,
     )
 
     private fun buildAlphaWordAtlas(
@@ -94,14 +80,15 @@ class GlyphSculptAtlas(private val context: Context) {
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.TRANSPARENT)
 
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             textAlign = Paint.Align.CENTER
             color = Color.WHITE
             style = Paint.Style.FILL
+            letterSpacing = if (withGlow) 0.05f else 0.06f
         }
 
-        val maxTextW = width * (if (withGlow) 0.78f else 0.88f)
-        val maxTextH = cellH * (if (withGlow) 0.66f else 0.80f)
+        val maxTextW = width * (if (withGlow) 0.78f else 0.84f)
+        val maxTextH = cellH * (if (withGlow) 0.64f else 0.74f)
 
         for (r in 0 until ATLAS_ROWS) {
             val v = variants[r % variants.size]
@@ -118,14 +105,13 @@ class GlyphSculptAtlas(private val context: Context) {
             val cy = r * cellH + cellH * 0.5f - (fm.ascent + fm.descent) * 0.5f
 
             if (withGlow) {
-                paint.setShadowLayer(cellH * 0.14f, 0f, 0f, Color.argb(180, 255, 255, 255))
+                paint.setShadowLayer(cellH * 0.09f, 0f, 0f, Color.argb(145, 255, 255, 255))
                 canvas.drawText(v.text, cx, cy, paint)
                 paint.clearShadowLayer()
             }
             canvas.drawText(v.text, cx, cy, paint)
         }
 
-        // Extract 1-byte alpha mask directly (4x smaller VRAM & texture bandwidth than GL_RGBA)
         val totalPixels = width * height
         val pixels = IntArray(totalPixels)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
@@ -164,6 +150,7 @@ class GlyphSculptAtlas(private val context: Context) {
     }
 
     companion object {
-        const val ATLAS_ROWS = 4
+        // 2 rows in 1024x512 = 1024x256 per word (exact 4:1 aspect ratio, 16x sharper than 256x64)
+        const val ATLAS_ROWS = 2
     }
 }

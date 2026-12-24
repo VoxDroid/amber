@@ -230,6 +230,7 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
             uniform float uPulse;
             uniform float uSizeScale;
             uniform float uAlphaScale;
+            uniform float uCloseUp; // 0 = far full flower, 1 = zoomed-in close inspection
 
             varying vec2 vUv;
             varying vec3 vColor;
@@ -297,24 +298,32 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
                     return;
                 }
 
-                // Smoothly shrink world-space quad size up close for crisp readability, and fill out fuller at afar
-                float closeSize = mix(0.56, 1.12, smoothstep(1.6, 18.0, camDist));
-                float closeDim  = mix(0.24, 1.0, smoothstep(1.8, 13.5, camDist));
+                // Smoothly size words for crisp close-up reading and full far-view silhouette
+                float closeSize = mix(0.68, 1.12, smoothstep(1.8, 18.0, camDist));
 
                 float baseSize = mix(mix(0.56, 0.48, isStem), 0.38, isCore);
-                float wSize = (baseSize + seed * 0.18) * uSizeScale * closeSize;
+                float wSize = (baseSize + seed * 0.16) * uSizeScale * closeSize;
                 vec2 corner = aCornerUv.xy - 0.5;
                 mvPos.xy += corner * vec2(wSize, wSize * 0.25);
                 gl_Position = uProjMatrix * mvPos;
 
-                float baseA = mix(mix(0.25, 0.34, isStem), 0.34, isCore);
+                // Depth-of-field exposure when zoomed in:
+                // Keep foreground words right in front of the camera crisp & clearly readable (never too faint, never blinding),
+                // while gently dimming background layers behind them so clutter & additive glare fade away!
+                float fgFocus = 1.0 - smoothstep(3.2, 8.2, camDist);
+                float closeExposure = mix(0.26, 0.62, fgFocus);
+                float distExposure = mix(1.0, closeExposure, uCloseUp);
+
+                float baseA = mix(mix(0.28, 0.36, isStem), 0.36, isCore);
                 float waveDist = (layer - (1.0 - uPulse) * 1.15) * 3.5;
                 float pulseFlash = (uPulse / (1.0 + waveDist * waveDist * 1.4));
 
                 vUv = aCornerUv.zw;
-                vColor = aCol.rgb + vec3(0.28, 0.20, 0.06) * pulseFlash;
-                vAlpha = min(0.75, alive * nearFade * closeDim * stemVis * (baseA + pulseFlash * 0.14) *
-                    uAlphaScale * (0.90 + 0.10 * sin(uTime * 0.75 + seed * 14.0)));
+                // Slightly warm & brighten foreground focused words up close for effortless reading against dark background
+                vec3 readableCol = mix(aCol.rgb, max(aCol.rgb, vec3(0.92, 0.64, 0.22)), fgFocus * uCloseUp * 0.55);
+                vColor = readableCol + vec3(0.26, 0.18, 0.05) * pulseFlash;
+                vAlpha = min(0.72, alive * nearFade * distExposure * stemVis * (baseA + pulseFlash * 0.14) *
+                    uAlphaScale * (0.92 + 0.08 * sin(uTime * 0.75 + seed * 14.0)));
             }
         """
 
@@ -327,9 +336,13 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
             varying float vAlpha;
 
             void main() {
-                float a = texture2D(uTex, vUv).a * vAlpha;
-                if (a < 0.014) discard;
-                gl_FragColor = vec4(vColor * 1.10, a);
+                // Crisp glyph edge reconstruction so letters stay razor-sharp even under extreme close-up zoom
+                float raw = texture2D(uTex, vUv).a;
+                float glyph = smoothstep(0.22, 0.66, raw);
+                if (glyph < 0.04) discard;
+                float a = glyph * vAlpha;
+                if (a < 0.01) discard;
+                gl_FragColor = vec4(vColor * 1.08, a);
             }
         """
 

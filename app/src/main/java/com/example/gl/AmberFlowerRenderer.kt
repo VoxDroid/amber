@@ -50,6 +50,7 @@ class AmberFlowerRenderer(
     private var flPulse = -1
     private var flSizeScale = -1
     private var flAlphaScale = -1
+    private var flCloseUp = -1
     private var flSwirl = -1
     private var flRose = -1
     private var flCol = -1
@@ -215,15 +216,15 @@ class AmberFlowerRenderer(
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, atlas.microTextureId)
 
-        // Auto-exposure: dial down additive buildup smoothly as camera zooms in close so petals never blow out
-        val distT = ((frameSnap.cameraDistance - 2.2f) / 14.8f).coerceIn(0f, 1f)
+        // Smooth close-up focus factor: 0 when admiring the full flower, 1 when zoomed in to read words
+        val distT = ((frameSnap.cameraDistance - 3.0f) / 13.0f).coerceIn(0f, 1f)
         val smoothDistT = distT * distT * (3f - 2f * distT)
-        val zoomExposure = 0.36f + 0.64f * smoothDistT
+        val closeUp = 1f - smoothDistT
 
         // Compensate word size & brightness gently if runtime LOD reduces quad count
         val lodBoost = 1f + (1f - lodRatio) * 0.24f
         val sizeScale = profile.wordScaleBoost * (1f + (1f - lodRatio) * 0.16f)
-        val alphaScale = profile.alphaBoost * lodBoost * zoomExposure
+        val alphaScale = profile.alphaBoost * lodBoost
 
         GLES20.glUniformMatrix4fv(flView, 1, false, viewMatrix, 0)
         GLES20.glUniformMatrix4fv(flProj, 1, false, projectionMatrix, 0)
@@ -235,6 +236,7 @@ class AmberFlowerRenderer(
         GLES20.glUniform1f(flPulse, frameSnap.glowPulse)
         GLES20.glUniform1f(flSizeScale, sizeScale)
         GLES20.glUniform1f(flAlphaScale, alphaScale)
+        GLES20.glUniform1f(flCloseUp, closeUp)
 
         if (flSwirl >= 0) GLES20.glEnableVertexAttribArray(flSwirl)
         if (flRose >= 0) GLES20.glEnableVertexAttribArray(flRose)
@@ -390,6 +392,7 @@ class AmberFlowerRenderer(
         flPulse = fl.uniform("uPulse")
         flSizeScale = fl.uniform("uSizeScale")
         flAlphaScale = fl.uniform("uAlphaScale")
+        flCloseUp = fl.uniform("uCloseUp")
         flSwirl = fl.attrib("aSwirl")
         flRose = fl.attrib("aRose")
         flCol = fl.attrib("aCol")
