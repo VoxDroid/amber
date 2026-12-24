@@ -197,11 +197,11 @@ object FlowerMeshBuilder {
         val col     = ColorRgb()
 
         val whorls = arrayOf(
-            WhorlSpec(4,  0.35f, 2.35f, 1.55f, 0.22f, 0.92f, 0.08f, 1.85f, 0.10f),
-            WhorlSpec(5,  0.72f, 3.10f, 2.05f, 0.44f, 0.80f, 0.28f, 1.65f, 0.15f),
-            WhorlSpec(7,  1.15f, 3.95f, 2.65f, 0.70f, 0.68f, 0.56f, 1.40f, 0.22f),
-            WhorlSpec(8,  1.55f, 4.85f, 3.25f, 0.98f, 0.54f, 0.88f, 1.12f, 0.26f),
-            WhorlSpec(10, 1.92f, 5.55f, 3.75f, 1.24f, 0.40f, 1.18f, 0.82f, 0.27f),
+            WhorlSpec(4,  0.40f, 2.75f, 1.82f, 0.20f, 1.08f, 0.14f, 1.95f, 0.10f),
+            WhorlSpec(5,  0.84f, 3.55f, 2.40f, 0.44f, 0.96f, 0.36f, 1.72f, 0.15f),
+            WhorlSpec(7,  1.32f, 4.45f, 3.10f, 0.72f, 0.82f, 0.68f, 1.42f, 0.22f),
+            WhorlSpec(8,  1.78f, 5.40f, 3.75f, 1.00f, 0.66f, 1.04f, 1.08f, 0.26f),
+            WhorlSpec(10, 2.20f, 6.15f, 4.30f, 1.26f, 0.50f, 1.36f, 0.74f, 0.27f),
         )
 
         val rosePetals = ArrayList<RosePetalDesc>(34)
@@ -236,9 +236,9 @@ object FlowerMeshBuilder {
         }
 
         val leafConfigs = arrayOf(
-            floatArrayOf(-1.85f,  0.15f, 4.4f, 1.55f, 1.45f),
-            floatArrayOf(-3.20f,  2.75f, 4.8f, 1.65f, 1.35f),
-            floatArrayOf(-4.95f, -1.15f, 4.0f, 1.40f, 1.25f),
+            floatArrayOf(-1.80f,  0.15f, 4.85f, 1.85f, 1.55f),
+            floatArrayOf(-3.25f,  2.75f, 5.20f, 1.95f, 1.45f),
+            floatArrayOf(-5.05f, -1.15f, 4.45f, 1.65f, 1.35f),
         )
 
         val rows = GlyphSculptAtlas.ATLAS_ROWS
@@ -282,41 +282,42 @@ object FlowerMeshBuilder {
                 // Stratified interleaving (6% core, 78% petals, 16% stem/leaves) so any prefix is a complete rose
                 val bucket = i % 100
                 if (bucket < 6) {
-                    // Golden stamen filaments + inner rose heart
+                    // Golden stamen filaments + fuller sculptural inner rose heart
                     partByte = 255.toByte()
                     val u = ((coreSeq * 0.6180339887f) % 1f)
                     val th = (coreSeq * GOLDEN_ANGLE).toFloat()
                     coreSeq++
                     layer = u * 0.35f
                     birth = u * 0.42f
-                    val r = sqrt(u) * 0.92f
-                    val filamentH = 0.25f + (1f - u) * 0.65f + sin(u * 24f) * 0.12f
+                    val r = sqrt(u) * 1.10f
+                    val filamentH = 0.30f + (1f - u) * 0.78f + sin(u * 24f) * 0.14f
                     rx = cos(th) * r
                     rz = sin(th) * r
-                    ry = 2.05f + filamentH
-                    col.setFrom(cIvory).lerp(cGold, 0.45f + rng.next() * 0.55f)
+                    ry = 2.12f + filamentH
+                    col.setFrom(cGold).lerp(cHoney, 0.35f + rng.next() * 0.55f)
                 } else if (bucket < 84) {
-                    // 34 distinct sculpted obovate rose petals across 5 whorls
+                    // 34 distinct sculpted obovate rose petals across 5 fuller concentric whorls
                     partByte = 0.toByte()
                     val pick = rng.next() * acc
                     var rpIdx = 0
                     while (rpIdx < roseCdf.size - 1 && pick > roseCdf[rpIdx]) rpIdx++
                     val rp = rosePetals[rpIdx]
 
+                    // Concentrate 38% of existing words along the curled upper lip & side margins for crisp 3D silhouette
                     val u: Float
                     val v: Float
                     val featurePick = rng.next()
                     var isRim = false
-                    if (featurePick < 0.18f) {
-                        u = 0.78f + rng.next() * 0.22f
+                    if (featurePick < 0.24f) {
+                        u = 0.84f + rng.next() * 0.16f
                         v = rng.next() * 2f - 1f
                         isRim = true
-                    } else if (featurePick < 0.27f) {
-                        u = 0.18f + rng.next() * 0.82f
-                        v = (if (rng.next() < 0.5f) -1f else 1f) * (0.86f + rng.next() * 0.14f)
+                    } else if (featurePick < 0.38f) {
+                        u = 0.16f + rng.next() * 0.84f
+                        v = (if (rng.next() < 0.5f) -1f else 1f) * (0.88f + rng.next() * 0.12f)
                         isRim = true
                     } else {
-                        u = rng.next().pow(0.72f)
+                        u = rng.next().pow(0.68f)
                         v = sin((rng.next() - 0.5f) * PI.toFloat())
                     }
 
@@ -326,74 +327,89 @@ object FlowerMeshBuilder {
                     layer = rp.wNorm * 0.85f + u * 0.15f
                     birth = 0.10f + layer * 0.78f
 
-                    if (u < 0.28f) {
-                        col.setFrom(cVelvet).lerp(cBurnt, u / 0.28f)
-                    } else if (u < 0.72f) {
-                        col.setFrom(cBurnt).lerp(cAmber, (u - 0.28f) / 0.44f)
+                    // Deep velvet throat -> burnt amber -> molten amber -> warm honey-gold curled rim for 3D relief
+                    if (u < 0.34f) {
+                        col.setFrom(cVelvet).lerp(cBurnt, u / 0.34f)
+                    } else if (u < 0.76f) {
+                        col.setFrom(cBurnt).lerp(cAmber, (u - 0.34f) / 0.42f)
                     } else {
-                        col.setFrom(cAmber).lerp(cHoney, (u - 0.72f) / 0.28f)
+                        col.setFrom(cAmber).lerp(cHoney, (u - 0.76f) / 0.24f)
                     }
-                    col.lerp(cIvory, (1f - rp.wNorm) * 0.32f + (if (isRim) 0.40f else 0f))
+                    if (isRim) {
+                        col.lerp(cGold, 0.38f + (1f - rp.wNorm) * 0.18f)
+                    } else {
+                        col.lerp(cIvory, (1f - rp.wNorm) * 0.14f)
+                    }
                 } else {
-                    // Receptacle + 5 arched sepals + S-curved thorny stem + 3 veined leaves (uniformly sampled)
+                    // Fuller botanical receptacle + 5 arched sepals + S-curved thorny stem + 3 contour-defined leaves
                     partByte = 128.toByte()
                     val k = rng.next()
                     layer = k
                     birth = 0.08f + k * 0.48f
 
-                    if (k < 0.10f) {
+                    if (k < 0.11f) {
                         val ang = rng.next() * 2f * PI.toFloat()
                         val t = rng.next()
-                        val rad = 0.34f + sin(t * PI.toFloat()) * 0.55f
+                        val rad = 0.42f + sin(t * PI.toFloat()) * 0.68f
                         rx = cos(ang) * rad
                         rz = sin(ang) * rad
-                        ry = 0.35f + t * 0.92f
+                        ry = 0.28f + t * 1.05f
                         col.setFrom(cStemDk).lerp(cStemMd, t)
-                    } else if (k < 0.26f) {
-                        val sk = (k - 0.10f) / 0.16f
+                    } else if (k < 0.27f) {
+                        val sk = (k - 0.11f) / 0.16f
                         val sIdx = floor(sk * 5f).toInt().coerceIn(0, 4)
                         val st = rng.next()
-                        val sSpread = (1f - st) * 0.28f * (rng.next() * 2f - 1f)
+                        val edgePick = rng.next()
+                        val sSpread = if (edgePick < 0.30f) {
+                            (1f - st) * 0.32f * (if (rng.next() < 0.5f) -1f else 1f)
+                        } else {
+                            (1f - st) * 0.28f * (rng.next() * 2f - 1f)
+                        }
                         val ang = (sIdx / 5f) * (2f * PI.toFloat()) + 0.31f + sSpread
-                        val rad = 0.55f + st * 2.85f
+                        val rad = 0.65f + st * 3.25f
                         rx = cos(ang) * rad
                         rz = sin(ang) * rad
-                        ry = 0.85f + sin(st * PI.toFloat() * 0.85f) * 0.52f - st * st * 1.45f
-                        col.setFrom(cStemMd).lerp(cStemHi, st * 0.75f)
-                    } else if (k < 0.58f) {
-                        val st = (k - 0.26f) / 0.32f
-                        val cx = sin(st * PI.toFloat() * 1.25f) * 0.58f
-                        val cz = cos(st * PI.toFloat() * 0.9f) * 0.22f - 0.22f
+                        ry = 0.85f + sin(st * PI.toFloat() * 0.85f) * 0.58f - st * st * 1.55f
+                        col.setFrom(cStemMd).lerp(cStemHi, st * 0.78f)
+                    } else if (k < 0.56f) {
+                        val st = (k - 0.27f) / 0.29f
+                        val cx = sin(st * PI.toFloat() * 1.25f) * 0.62f
+                        val cz = cos(st * PI.toFloat() * 0.9f) * 0.24f - 0.22f
                         val ang = rng.next() * 2f * PI.toFloat()
-                        val rad = 0.18f + (1f - st) * 0.15f
+                        val rad = 0.22f + (1f - st) * 0.18f
                         var sxPos = cx + cos(ang) * rad
                         val szPos = cz + sin(ang) * rad
-                        var syPos = 0.45f - st * 9.0f
-                        if (rng.next() < 0.04f && st > 0.15f && st < 0.85f) {
+                        var syPos = 0.45f - st * 9.2f
+                        if (rng.next() < 0.055f && st > 0.14f && st < 0.86f) {
                             val thSide = if (floor(st * 6f).toInt() % 2 == 0) 1f else -1f
-                            val thOut = rng.next() * 0.45f
+                            val thOut = 0.15f + rng.next() * 0.48f
                             sxPos += thSide * thOut
-                            syPos -= thOut * 0.28f
+                            syPos -= thOut * 0.26f
                         }
                         rx = sxPos; ry = syPos; rz = szPos
-                        col.setFrom(cStemDk).lerp(cStemMd, 0.35f + rng.next() * 0.55f)
+                        col.setFrom(cStemDk).lerp(cStemMd, 0.38f + rng.next() * 0.55f)
                     } else {
-                        val lk = (k - 0.58f) / 0.42f
+                        val lk = (k - 0.56f) / 0.44f
                         val leafIdx = if (lk < 0.36f) 0 else if (lk < 0.72f) 1 else 2
                         val lf = leafConfigs[leafIdx]
                         val y0 = lf[0]; val ang = lf[1]; val len = lf[2]; val wid = lf[3]; val arch = lf[4]
-                        val lt = rng.next().pow(0.82f)
-                        val lv = rng.next() * 2f - 1f
-                        val isVein = rng.next() < 0.24f
+                        val lt = rng.next().pow(0.80f)
+                        val leafPick = rng.next()
+                        val isEdge = leafPick < 0.26f
+                        val isVein = !isEdge && leafPick < 0.48f
+                        val lv = when {
+                            isEdge -> (if (rng.next() < 0.5f) -1f else 1f) * (0.90f + rng.next() * 0.10f)
+                            else -> rng.next() * 2f - 1f
+                        }
                         val leafW = sin(lt.pow(0.75f) * PI.toFloat()) * wid * (if (isVein) 0.12f else 1.0f)
-                        val along = 0.25f + lt * len
+                        val along = 0.28f + lt * len
                         val across = lv * leafW * 0.5f
                         val c = cos(ang); val s = sin(ang)
-                        val cx = sin(((0.45f - y0) / 9.0f) * PI.toFloat() * 1.25f) * 0.58f
+                        val cx = sin(((0.45f - y0) / 9.2f) * PI.toFloat() * 1.25f) * 0.62f
                         rx = cx + c * along - s * across
                         rz = s * along + c * across
-                        ry = y0 + sin(lt * PI.toFloat() * 0.78f) * arch - lt * lt * 1.05f - abs(lv) * 0.18f
-                        col.setFrom(cStemDk).lerp(if (isVein) cStemHi else cStemMd, 0.35f + lt * 0.65f)
+                        ry = y0 + sin(lt * PI.toFloat() * 0.78f) * arch - lt * lt * 1.05f - abs(lv) * 0.20f
+                        col.setFrom(cStemDk).lerp(if (isVein || isEdge) cStemHi else cStemMd, 0.42f + lt * 0.58f)
                     }
                 }
 

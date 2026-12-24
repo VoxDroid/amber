@@ -168,12 +168,13 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
                 }
 
                 float camDist = length(mvPos.xyz);
-                float nearFade = smoothstep(1.2, 3.0, camDist);
+                float nearFade = smoothstep(1.4, 3.6, camDist);
+                float closeDim = mix(0.40, 0.82, smoothstep(2.2, 11.0, camDist));
                 float farFade  = clamp(1.0 - max(0.0, camDist - 12.5) / 14.5, 0.14, 1.0);
                 float radialOff = length(mvPos.xy) / max(1.0, abs(mvPos.z));
                 float focus = smoothstep(0.68, 0.08, radialOff);
 
-                float alpha = born * nearFade * farFade * uFadeOut * (0.58 + 0.42 * focus);
+                float alpha = born * nearFade * farFade * closeDim * uFadeOut * (0.52 + 0.36 * focus);
                 if (alpha < 0.015) {
                     vUv = vec2(0.0);
                     vAlpha = 0.0;
@@ -186,7 +187,8 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
                 vSeed = seed;
                 vAlpha = alpha;
 
-                float w = sc * (1.28 + focus * 0.22 - mT * 0.48);
+                float closeScale = mix(0.74, 1.0, smoothstep(2.0, 8.5, camDist));
+                float w = sc * (1.24 + focus * 0.20 - mT * 0.46) * closeScale;
                 vec2 corner = aCornerUv.xy - 0.5;
                 mvPos.xy += corner * vec2(w, w * 0.26);
                 gl_Position = uProjMatrix * mvPos;
@@ -205,9 +207,9 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
             void main() {
                 float a = texture2D(uTex, vUv).a * vAlpha;
                 if (a < 0.025) discard;
-                vec3 tint = mix(vec3(1.0, 0.98, 0.92), vec3(1.0, 0.78, 0.42), vSeed * 0.68);
-                tint += vec3(0.25, 0.18, 0.05) * uGlowPulse;
-                gl_FragColor = vec4(tint, a * 0.98);
+                vec3 tint = mix(vec3(0.95, 0.84, 0.62), vec3(0.92, 0.62, 0.24), vSeed * 0.68);
+                tint += vec3(0.14, 0.10, 0.03) * uGlowPulse;
+                gl_FragColor = vec4(tint, a * 0.78);
             }
         """
 
@@ -286,7 +288,7 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
                 }
 
                 float camDist = length(mvPos.xyz);
-                float nearFade = smoothstep(0.35, 1.45, camDist);
+                float nearFade = smoothstep(0.55, 2.1, camDist);
                 if (nearFade < 0.015) {
                     vUv = vec2(0.0);
                     vColor = vec3(0.0);
@@ -295,19 +297,23 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
                     return;
                 }
 
-                float baseSize = mix(mix(0.58, 0.50, isStem), 0.40, isCore);
-                float wSize = (baseSize + seed * 0.20) * uSizeScale;
+                // Smoothly shrink world-space quad size up close for crisp readability, and fill out fuller at afar
+                float closeSize = mix(0.56, 1.12, smoothstep(1.6, 18.0, camDist));
+                float closeDim  = mix(0.24, 1.0, smoothstep(1.8, 13.5, camDist));
+
+                float baseSize = mix(mix(0.56, 0.48, isStem), 0.38, isCore);
+                float wSize = (baseSize + seed * 0.18) * uSizeScale * closeSize;
                 vec2 corner = aCornerUv.xy - 0.5;
                 mvPos.xy += corner * vec2(wSize, wSize * 0.25);
                 gl_Position = uProjMatrix * mvPos;
 
-                float baseA = mix(mix(0.34, 0.44, isStem), 0.50, isCore);
+                float baseA = mix(mix(0.25, 0.34, isStem), 0.34, isCore);
                 float waveDist = (layer - (1.0 - uPulse) * 1.15) * 3.5;
                 float pulseFlash = (uPulse / (1.0 + waveDist * waveDist * 1.4));
 
                 vUv = aCornerUv.zw;
-                vColor = aCol.rgb + vec3(0.45, 0.34, 0.12) * pulseFlash;
-                vAlpha = min(1.0, alive * nearFade * stemVis * (baseA + pulseFlash * 0.22) *
+                vColor = aCol.rgb + vec3(0.28, 0.20, 0.06) * pulseFlash;
+                vAlpha = min(0.75, alive * nearFade * closeDim * stemVis * (baseA + pulseFlash * 0.14) *
                     uAlphaScale * (0.90 + 0.10 * sin(uTime * 0.75 + seed * 14.0)));
             }
         """
@@ -323,7 +329,7 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
             void main() {
                 float a = texture2D(uTex, vUv).a * vAlpha;
                 if (a < 0.014) discard;
-                gl_FragColor = vec4(vColor * 1.48, a);
+                gl_FragColor = vec4(vColor * 1.10, a);
             }
         """
 
@@ -351,8 +357,9 @@ class ShaderProgram(vertexSource: String, fragmentSource: String) {
                 vec4 clipPos = uViewProjMatrix * vec4(aPos, 1.0);
                 gl_Position = clipPos;
                 float invW = 1.0 / max(clipPos.w, 0.5);
-                gl_PointSize = clamp(aSize * uPointScale * invW, 2.0, 56.0);
-                vAlpha = aAlpha;
+                gl_PointSize = clamp(aSize * uPointScale * invW, 2.0, 34.0);
+                float closeSoften = mix(0.32, 0.85, smoothstep(1.2, 6.0, clipPos.w));
+                vAlpha = aAlpha * closeSoften;
                 vHue = aHue;
             }
         """

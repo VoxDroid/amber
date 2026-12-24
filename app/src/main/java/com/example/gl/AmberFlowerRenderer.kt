@@ -215,10 +215,15 @@ class AmberFlowerRenderer(
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, atlas.microTextureId)
 
+        // Auto-exposure: dial down additive buildup smoothly as camera zooms in close so petals never blow out
+        val distT = ((frameSnap.cameraDistance - 2.2f) / 14.8f).coerceIn(0f, 1f)
+        val smoothDistT = distT * distT * (3f - 2f * distT)
+        val zoomExposure = 0.36f + 0.64f * smoothDistT
+
         // Compensate word size & brightness gently if runtime LOD reduces quad count
-        val lodBoost = 1f + (1f - lodRatio) * 0.32f
-        val sizeScale = profile.wordScaleBoost * (1f + (1f - lodRatio) * 0.22f)
-        val alphaScale = profile.alphaBoost * lodBoost
+        val lodBoost = 1f + (1f - lodRatio) * 0.24f
+        val sizeScale = profile.wordScaleBoost * (1f + (1f - lodRatio) * 0.16f)
+        val alphaScale = profile.alphaBoost * lodBoost * zoomExposure
 
         GLES20.glUniformMatrix4fv(flView, 1, false, viewMatrix, 0)
         GLES20.glUniformMatrix4fv(flProj, 1, false, projectionMatrix, 0)
