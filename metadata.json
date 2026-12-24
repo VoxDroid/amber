@@ -1,0 +1,6 @@
+{
+  "name": "Amber",
+  "description": "An interactive 3D golden amber rose made of floating words in a twilight sky.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

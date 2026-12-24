@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Amber</string>
+    <string name="amber_flower_content_description">Interactive 3D golden amber flower made of floating words. Drag to rotate, pinch or double-tap to zoom in close, and tap to sparkle.</string>
+    <string name="replay_animation_content_description">Replay flower animation</string>
+</resources>
